@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.262-stable")
-    compileOnly("com.github.plan-player-analytics:Plan:5.9.3867")
+    compileOnly("io.papermc.paper:paper-api:26.3.build.263-stable")
+    compileOnly("com.github.plan-player-analytics:Plan:5.9.3904")
     compileOnly("net.luckperms:api:5.5")
 }
