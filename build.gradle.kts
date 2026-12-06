@@ -1,20 +1,21 @@
 plugins {
-    java
+    alias(libs.plugins.paperPlugin)
 }
-
-java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 
 group = "net.okocraft"
 version = "1.0.0"
 
 repositories {
     mavenCentral()
-    maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://jitpack.io")
 }
 
+paperPlugin {
+    paper(libs.paper.api)
+    jarName = "CreativeServerPermission-${project.version}"
+}
+
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
     compileOnly("com.github.plan-player-analytics:Plan:5.9.3904")
     compileOnly("net.luckperms:api:5.5")
 }

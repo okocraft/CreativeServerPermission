@@ -1,0 +1,13 @@
+[versions]
+
+paper = "26.3.build.273-stable"
+
+gradle-plugins = "2.0.0-beta.2"
+
+[libraries]
+
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+
+[plugins]
+
+paperPlugin = { id = "dev.siroshun.gradle.plugins.paper-plugin", version.ref = "gradle-plugins" }
