@@ -2,8 +2,12 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { E2eEnv, TestBot } from "@okocraft/paper-e2e";
 
-/** The hint the plugin sends to a player without `group.default_creative` (Main.java). */
-export const HINT = "クリエイティブサーバーで遊ぶには1日以上メインサーバーで遊んでください！";
+/** The hint (English default of `Messages.PLAY_MAIN_SERVER`) a player with an English client gets without `group.default_creative`. */
+export const HINT =
+  "To play on the creative server, play on the main server for at least one day first!";
+
+/** The bundled Japanese translation of the hint (`languages/ja.properties`). */
+export const HINT_JA = "クリエイティブサーバーで遊ぶには1日以上メインサーバーで遊んでください！";
 
 /** The packets the colour of the hint is read from. */
 export const CHAT_PACKETS = /system_chat/;
@@ -17,9 +21,22 @@ export const HINT_COOLDOWN_MS = 500;
 /** The permission node the plugin tests and grants. */
 export const NODE = "group.default_creative";
 
-/** How many hints a bot received since its buffer was cleared. */
+/**
+ * A left click on the block under the bot's feet: starts breaking it (a single packet, the block stays) and
+ * fires `PlayerInteractEvent` for a block. A swing into the air does not do for the hint: Paper marks
+ * that event as cancelled (no block to use), and the plugin ignores cancelled events.
+ */
+export function pokeFloor(bot: TestBot): void {
+  bot.leftClickBlock(
+    Math.floor(bot.blockPosition.x),
+    Math.floor(bot.blockPosition.y) - 1,
+    Math.floor(bot.blockPosition.z),
+  );
+}
+
+/** How many hints (in any language the plugin ships) a bot received since its buffer was cleared. */
 export function hints(bot: TestBot): number {
-  return bot.messages.filter((m) => m.text === HINT).length;
+  return bot.messages.filter((m) => m.text === HINT || m.text === HINT_JA).length;
 }
 
 /** What a bot received as plain texts, copied now (a bot's own summary keeps growing). */
@@ -60,17 +77,30 @@ const SEED_AGE_MS = 30 * ONE_DAY_MS;
 /** The server row the seeded "main server" sessions belong to. */
 const MAIN_SERVER_UUID = "11111111-2222-3333-4444-555555555555";
 
+/** The server row of a proxy. */
+const PROXY_SERVER_UUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+
+/** A second server besides the main one, to show that the plugin sums over the servers other than its own. */
+const OTHER_SERVER_UUID = "66666666-7777-8888-9999-000000000000";
+
 interface PlaytimeSeed {
-  /** Playtime on Plan's own server (the one the plugin runs on), in ms. */
+  /** Playtime on Plan's own server (the creative server the plugin runs on), in ms. */
   readonly local?: number;
   /** Playtime on a second server (the "main server"), in ms. */
   readonly main?: number;
+  /** AFK time inside the main server session, in ms (counted by Plan as part of the session length). */
+  readonly mainAfk?: number;
+  /** Playtime on a third server, in ms. */
+  readonly other?: number;
+  /** Playtime on a proxy server row (Plan keeps the proxy as a server of its own), in ms. */
+  readonly proxy?: number;
 }
 
 /**
  * Seeds Plan's database with played time, as if the players had played that long before. The server is
  * stopped while the file is written (Plan holds the database) and started again afterwards, with the
- * data of the previous run. Returns what Plan's sessions sum to per player (read back from the file).
+ * data of the previous run. Returns what the main servers' sessions (every server but Plan's own one and
+ * the proxy) sum to per player, AFK time not subtracted (read back from the file).
  * The schema is internal to Plan 5.9 (pinned in e2e.config.json).
  */
 export async function seedPlaytime(
@@ -102,9 +132,14 @@ export async function seedPlaytime(
     db.prepare(
       "INSERT OR IGNORE INTO plan_servers (uuid, name, web_address, is_installed, is_proxy, plan_version) VALUES (?, 'main', 'http://127.0.0.1:1', 1, 0, '5.9 build 3904')",
     ).run(MAIN_SERVER_UUID);
-    const main = db.prepare("SELECT id FROM plan_servers WHERE uuid = ?").get(MAIN_SERVER_UUID) as {
-      id: number;
-    };
+    db.prepare(
+      "INSERT OR IGNORE INTO plan_servers (uuid, name, web_address, is_installed, is_proxy, plan_version) VALUES (?, 'other', 'http://127.0.0.1:2', 1, 0, '5.9 build 3904')",
+    ).run(OTHER_SERVER_UUID);
+    db.prepare(
+      "INSERT OR IGNORE INTO plan_servers (uuid, name, web_address, is_installed, is_proxy, plan_version) VALUES (?, 'proxy', 'http://127.0.0.1:3', 1, 1, '5.9 build 3904')",
+    ).run(PROXY_SERVER_UUID);
+    const serverId = (uuid: string): number =>
+      (db.prepare("SELECT id FROM plan_servers WHERE uuid = ?").get(uuid) as { id: number }).id;
     // Sessions must end before "now" (the plugin queries up to now) and sit far from it: 30 days back.
     const start = Date.now() - SEED_AGE_MS;
     for (const [name, seed] of Object.entries(seeds)) {
@@ -117,21 +152,23 @@ export async function seedPlaytime(
       const user = db.prepare("SELECT id FROM plan_users WHERE uuid = ?").get(uuid) as {
         id: number;
       };
-      for (const [serverId, ms] of [
-        [local.id, seed.local],
-        [main.id, seed.main],
+      for (const [id, ms, afk] of [
+        [local.id, seed.local, 0],
+        [serverId(MAIN_SERVER_UUID), seed.main, seed.mainAfk ?? 0],
+        [serverId(OTHER_SERVER_UUID), seed.other, 0],
+        [serverId(PROXY_SERVER_UUID), seed.proxy, 0],
       ] as const) {
         if (ms !== undefined && ms > 0) {
           db.prepare(
-            "INSERT INTO plan_sessions (user_id, server_id, session_start, session_end, mob_kills, deaths, afk_time) VALUES (?, ?, ?, ?, 0, 0, 0)",
-          ).run(user.id, serverId, start, start + ms);
+            "INSERT INTO plan_sessions (user_id, server_id, session_start, session_end, mob_kills, deaths, afk_time) VALUES (?, ?, ?, ?, 0, 0, ?)",
+          ).run(user.id, id, start, start + ms, afk);
         }
       }
       const row = db
         .prepare(
-          "SELECT COALESCE(SUM(session_end - session_start), 0) AS total FROM plan_sessions WHERE user_id = ?",
+          "SELECT COALESCE(SUM(session_end - session_start), 0) AS total FROM plan_sessions WHERE user_id = ? AND server_id IN (?, ?)",
         )
-        .get(user.id) as { total: number };
+        .get(user.id, serverId(MAIN_SERVER_UUID), serverId(OTHER_SERVER_UUID)) as { total: number };
       sums[name] = Number(row.total);
     }
   }
@@ -233,4 +270,26 @@ export function isPromoted(lines: readonly string[]): boolean {
 /** The number of `default_creative` entries in LuckPerms' `parent info` answer. */
 export function creativeEntries(lines: readonly string[]): number {
   return lines.filter((l) => l.includes("default_creative")).length;
+}
+
+/** How long the plugin gets to promote after the join: a Plan query and a LuckPerms save run asynchronously. */
+const PROMOTION_TIMEOUT_MS = 10_000;
+
+/** Waits until the player is promoted (see {@link isPromoted}); returns whether that happened in time. */
+export async function waitPromoted(env: E2eEnv, name: string): Promise<boolean> {
+  return env.waitUntil(async () => isPromoted(await parentInfo(env, name)), PROMOTION_TIMEOUT_MS);
+}
+
+/** How long a rename waits for Plan's own connection to release the database file. */
+const PLAN_DB_BUSY_MS = 5_000;
+
+/**
+ * Renames a table of Plan's database while the server runs (Plan is idle between the joins of this
+ * scenario), to make the plugin's query fail the way an unavailable Plan does. Plan's schema is internal.
+ */
+export function renamePlanTable(env: E2eEnv, from: string, to: string): void {
+  const db = new DatabaseSync(`${env.server.dir}/plugins/Plan/database.db`);
+  db.exec(`PRAGMA busy_timeout = ${PLAN_DB_BUSY_MS}`);
+  db.exec(`ALTER TABLE ${from} RENAME TO ${to}`);
+  db.close();
 }

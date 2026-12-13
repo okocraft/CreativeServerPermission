@@ -6,10 +6,12 @@ import {
   ONE_DAY_MS,
   SETTLE,
   hints,
+  pokeFloor,
   creativeEntries,
   isPromoted,
   parentInfo,
   seedPlaytime,
+  waitPromoted,
   texts,
   waitNode,
   DELIVERY_MS,
@@ -33,9 +35,9 @@ export default scenario({
     const sums = await seedPlaytime(
       env,
       {
-        Eve: { local: HALF_DAY_MS, main: HALF_DAY_MS },
-        Fay: { local: HALF_DAY_MS, main: HALF_DAY_MS - 1 },
-        Hal: { local: HALF_DAY_MS, main: HALF_DAY_MS },
+        Eve: { main: HALF_DAY_MS, other: HALF_DAY_MS },
+        Fay: { main: HALF_DAY_MS, other: HALF_DAY_MS - 1 },
+        Hal: { main: HALF_DAY_MS, other: HALF_DAY_MS },
       },
       CREATIVE_CONTEXT_FILES,
       GROUP_SETUP,
@@ -56,7 +58,7 @@ export default scenario({
       await env.join("Eve", "Fay", "Gus", "Hal");
       await env.settle(SETTLE);
       const bots = ["Eve", "Fay", "Gus", "Hal"].map((n) => env.bot(n));
-      for (const b of bots) await b.lookUp();
+      await waitPromoted(env, "Eve");
       const eveParents = await parentInfo(env, "Eve");
       t.check({
         key: "promotion",
@@ -72,7 +74,7 @@ export default scenario({
         window: {
           ms: PROMOTION_WINDOW_MS,
           reason:
-            "the plugin promotes inside the join event; this is the margin for a late LuckPerms update",
+            "the promotion is asynchronous; the control was awaited, this is the margin for a late LuckPerms update",
         },
         observe: async () => ({
           fay: await parentInfo(env, "Fay"),
@@ -88,7 +90,7 @@ export default scenario({
       });
 
       const [eve, fay, gus, hal] = [env.bot("Eve"), env.bot("Fay"), env.bot("Gus"), env.bot("Hal")];
-      await env.act(() => bots.forEach((b) => b.swingArm()), {
+      await env.act(() => bots.forEach(pokeFloor), {
         until: () => hints(fay) > 0 && hints(gus) > 0,
       });
       await env.settle(SETTLE);

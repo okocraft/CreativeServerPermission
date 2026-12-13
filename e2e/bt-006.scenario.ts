@@ -7,14 +7,16 @@ import {
   ONE_DAY_MS,
   SETTLE,
   hints,
+  pokeFloor,
   isPromoted,
   offlineUuid,
   parentInfo,
   seedPlaytime,
+  waitPromoted,
   texts,
 } from "./support.ts";
 
-/** Margin after the joins before the absence of a promotion is read (the plugin promotes inside the join event). */
+/** Margin after the joins before the absence of a promotion is read (the plugin promotes asynchronously after the join). */
 const PROMOTION_WINDOW_MS = 1_000;
 
 const FILES = {
@@ -30,7 +32,7 @@ export default scenario({
   async run(env, t) {
     const sums = await seedPlaytime(
       env,
-      { Olga: { local: ONE_DAY_MS }, Pam: { local: ONE_DAY_MS } },
+      { Olga: { main: ONE_DAY_MS }, Pam: { main: ONE_DAY_MS } },
       FILES,
       GROUP_SETUP,
     );
@@ -44,7 +46,7 @@ export default scenario({
     await t.step("Olga (operator), Pam and Quinn join", async () => {
       await env.join("Olga", "Pam", "Quinn");
       await env.settle(SETTLE);
-      for (const name of ["Olga", "Pam", "Quinn"]) await env.bot(name).lookUp();
+      await waitPromoted(env, "Pam");
       const pam = await parentInfo(env, "Pam");
       t.check({
         key: "promotion",
@@ -59,16 +61,16 @@ export default scenario({
         window: {
           ms: PROMOTION_WINDOW_MS,
           reason:
-            "the plugin promotes inside the join event; this is the margin for a late LuckPerms update",
+            "the promotion is asynchronous; the control was awaited, this is the margin for a late LuckPerms update",
         },
         observe: async () => ({ olga: await parentInfo(env, "Olga") }),
         expect: (o) => ({ "Olga has no creative-context entry": !isPromoted(o.olga) }),
       });
     });
 
-    await t.step("All three swing an arm into the air", async () => {
+    await t.step("All three left-click the block under their feet", async () => {
       const [olga, pam, quinn] = [env.bot("Olga"), env.bot("Pam"), env.bot("Quinn")];
-      await env.act(() => [olga, pam, quinn].forEach((b) => b.swingArm()), {
+      await env.act(() => [olga, pam, quinn].forEach(pokeFloor), {
         until: () => hints(quinn) > 0,
       });
       await env.settle(SETTLE);
