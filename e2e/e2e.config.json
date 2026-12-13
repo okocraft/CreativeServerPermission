@@ -1,0 +1,19 @@
+{
+  "paperE2e": "0.5.1",
+  "dependencies": [
+    "luckperms",
+    {
+      "url": "https://github.com/plan-player-analytics/Plan/releases/download/5.9.3904/Plan-5.9-build-3904.jar",
+      "sha256": "f7d18cdf1f8000724dd766d95680c1f6d2f0f8e6acaf5c7c5753446692d907ff"
+    }
+  ],
+  "minecraft": {
+    "fromCatalog": "../gradle/libs.versions.toml#paper"
+  },
+  "reset": [
+    "plugins/Plan",
+    "plugins/LuckPerms",
+    "ops.json",
+    "usercache.json"
+  ]
+}
