@@ -1,10 +1,18 @@
 import { scenario } from "@okocraft/paper-e2e";
-import { HINT_COOLDOWN_MS, PLAN_FILES, SETTLE, hints, texts, HINT_ARRIVAL_MS } from "./support.ts";
+import {
+  HINT_COOLDOWN_MS,
+  PLAN_FILES,
+  SETTLE,
+  hints,
+  pokeFloor,
+  texts,
+  HINT_ARRIVAL_MS,
+} from "./support.ts";
 
-/** Gap between the swings of Alice's burst: four swings span 150 ms, leaving 350 ms of slack inside the plugin's 500 ms window. */
-const SWING_GAP_MS = 50;
+/** Gap between the clicks of Alice's burst: four clicks span 150 ms, leaving 350 ms of slack inside the plugin's 500 ms window. */
+const CLICK_GAP_MS = 50;
 /** After Alice's first hint: past the plugin's 500 ms window with 200 ms to spare, and short enough to bracket it. */
-const LATER_SWING_AFTER_MS = 700;
+const LATER_CLICK_AFTER_MS = 700;
 const BURST = 4;
 
 export default scenario({
@@ -15,18 +23,16 @@ export default scenario({
   setupCommands: ["lp creategroup default_creative"],
   async run(env, t) {
     const [alice, bob] = [env.bot("Alice"), env.bot("Bob")];
-    await alice.lookUp();
-    await bob.lookUp();
 
-    await t.step("Alice swings four times in 150 ms; Bob swings once in between", async () => {
+    await t.step("Alice clicks four times in 150 ms; Bob clicks once in between", async () => {
       alice.clear();
       bob.clear();
       const sentAt: number[] = [];
       for (let i = 0; i < BURST; i++) {
-        alice.swingArm();
+        pokeFloor(alice);
         sentAt.push(Date.now());
-        if (i === 1) bob.swingArm();
-        await t.pause(SWING_GAP_MS, "the gap between two swings of the burst");
+        if (i === 1) pokeFloor(bob);
+        await t.pause(CLICK_GAP_MS, "the gap between two clicks of the burst");
       }
       await env.waitUntil(() => hints(alice) > 0 && hints(bob) > 0, HINT_ARRIVAL_MS);
       await env.settle(SETTLE);
@@ -47,12 +53,12 @@ export default scenario({
       });
     });
 
-    await t.step("Alice swings again 700 ms after her first hint", async () => {
+    await t.step("Alice clicks again 700 ms after her first hint", async () => {
       const first = alice.messages[0]?.at ?? Date.now();
-      const remaining = Math.max(0, first + LATER_SWING_AFTER_MS - Date.now());
+      const remaining = Math.max(0, first + LATER_CLICK_AFTER_MS - Date.now());
       await t.pause(remaining, "reach 700 ms after Alice's first hint: past the 500 ms cooldown");
       alice.clear();
-      alice.swingArm();
+      pokeFloor(alice);
       await env.waitUntil(() => hints(alice) > 0, HINT_ARRIVAL_MS);
       await env.settle(SETTLE);
       t.check({

@@ -8,6 +8,7 @@ import {
   isPromoted,
   parentInfo,
   seedPlaytime,
+  waitPromoted,
 } from "./support.ts";
 
 /** How long the server gets to log that a player left, after the bot quit. */
@@ -20,7 +21,7 @@ export default scenario({
   files: PLAN_FILES,
   setupCommands: GROUP_SETUP,
   async run(env, t) {
-    const sums = await seedPlaytime(env, { Ivy: { local: ONE_DAY_MS } }, PLAN_FILES, GROUP_SETUP);
+    const sums = await seedPlaytime(env, { Ivy: { main: ONE_DAY_MS } }, PLAN_FILES, GROUP_SETUP);
     if (sums["Ivy"] !== ONE_DAY_MS) {
       throw new Error(`The seeding did not produce a day for Ivy: ${sums["Ivy"]}`);
     }
@@ -28,6 +29,7 @@ export default scenario({
     await t.step("Ivy joins", async () => {
       await env.join("Ivy");
       await env.settle(SETTLE);
+      await waitPromoted(env, "Ivy");
       const parents = await parentInfo(env, "Ivy");
       t.check({
         key: "first-join",
