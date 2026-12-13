@@ -39,25 +39,6 @@ export const HINT_ARRIVAL_MS = 2_000;
 /** How long a "no hint" check waits after the control got its hint: delivery latency of the server. */
 export const SETTLE = { quietMs: 400, maxMs: 2_000 } as const;
 
-/** Faces the bot straight up, so that an arm swing misses every block (`LEFT_CLICK_AIR`). */
-export async function lookUp(bot: TestBot): Promise<void> {
-  await bot.raw.look(0, Math.PI / 2, true);
-}
-
-/** An arm swing into the air: fires a `PlayerInteractEvent`. */
-export function swing(bot: TestBot): void {
-  bot.raw.swingArm("right");
-}
-
-/** Right-clicks the block under the bot's feet. */
-export async function clickFloor(bot: TestBot): Promise<void> {
-  const below = bot.raw.blockAt(bot.raw.entity.position.offset(0, -1, 0));
-  if (below === null) {
-    throw new Error("the block under the bot is not loaded");
-  }
-  await bot.raw.activateBlock(below);
-}
-
 /** The UUID a player gets on an offline-mode server. */
 export function offlineUuid(name: string): string {
   const h = createHash("md5").update(`OfflinePlayer:${name}`).digest();
@@ -211,12 +192,15 @@ export async function waitNode(
 /** The flat test world surface height the bots stand at. */
 export const SURFACE_Y = -60;
 
-/** Forceloaded area (chunks) that contains every spot the scenarios use. */
-const ARENA = "0 0 48 48";
+/**
+ * The one chunk (x and z 16..31) that contains every spot the scenarios use. A single chunk, because
+ * paper-e2e 0.5.0 does not recognise the server's answer for several chunks ("Marked 16 chunks ...").
+ */
+const ARENA = { from: [16, 16], to: [16, 16] } as const;
 
 /** Puts a player on the flat test world at a known spot with loaded chunks around. */
 export async function stand(env: E2eEnv, name: string, x: number, z: number): Promise<void> {
-  env.server.command(`forceload add ${ARENA}`);
+  await env.forceload(ARENA.from, ARENA.to);
   await env.teleport(name, x, SURFACE_Y, z);
 }
 

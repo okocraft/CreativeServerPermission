@@ -8,11 +8,9 @@ import {
   SETTLE,
   hints,
   isPromoted,
-  lookUp,
   offlineUuid,
   parentInfo,
   seedPlaytime,
-  swing,
   texts,
 } from "./support.ts";
 
@@ -46,7 +44,7 @@ export default scenario({
     await t.step("Olga (operator), Pam and Quinn join", async () => {
       await env.join("Olga", "Pam", "Quinn");
       await env.settle(SETTLE);
-      for (const name of ["Olga", "Pam", "Quinn"]) await lookUp(env.bot(name));
+      for (const name of ["Olga", "Pam", "Quinn"]) await env.bot(name).lookUp();
       const pam = await parentInfo(env, "Pam");
       t.check({
         key: "promotion",
@@ -70,7 +68,9 @@ export default scenario({
 
     await t.step("All three swing an arm into the air", async () => {
       const [olga, pam, quinn] = [env.bot("Olga"), env.bot("Pam"), env.bot("Quinn")];
-      await env.act(() => [olga, pam, quinn].forEach(swing), { until: () => hints(quinn) > 0 });
+      await env.act(() => [olga, pam, quinn].forEach((b) => b.swingArm()), {
+        until: () => hints(quinn) > 0,
+      });
       await env.settle(SETTLE);
       t.check({
         key: "hint-control",

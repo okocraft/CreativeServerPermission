@@ -8,10 +8,8 @@ import {
   hints,
   creativeEntries,
   isPromoted,
-  lookUp,
   parentInfo,
   seedPlaytime,
-  swing,
   texts,
   waitNode,
   DELIVERY_MS,
@@ -58,7 +56,7 @@ export default scenario({
       await env.join("Eve", "Fay", "Gus", "Hal");
       await env.settle(SETTLE);
       const bots = ["Eve", "Fay", "Gus", "Hal"].map((n) => env.bot(n));
-      for (const b of bots) await lookUp(b);
+      for (const b of bots) await b.lookUp();
       const eveParents = await parentInfo(env, "Eve");
       t.check({
         key: "promotion",
@@ -90,7 +88,9 @@ export default scenario({
       });
 
       const [eve, fay, gus, hal] = [env.bot("Eve"), env.bot("Fay"), env.bot("Gus"), env.bot("Hal")];
-      await env.act(() => bots.forEach(swing), { until: () => hints(fay) > 0 && hints(gus) > 0 });
+      await env.act(() => bots.forEach((b) => b.swingArm()), {
+        until: () => hints(fay) > 0 && hints(gus) > 0,
+      });
       await env.settle(SETTLE);
       t.check({
         key: "hint-unpromoted",

@@ -7,12 +7,9 @@ import {
   NODE,
   PLAN_FILES,
   SETTLE,
-  clickFloor,
   colourOf,
   hints,
   texts,
-  lookUp,
-  swing,
   waitNode,
   DELIVERY_MS,
 } from "./support.ts";
@@ -35,7 +32,7 @@ export default scenario({
     await env.permission("Carol", NODE, "false");
     const granted = await waitNode(env, "Bob", true);
     const denied = await waitNode(env, "Carol", "false");
-    for (const b of all) await lookUp(b);
+    for (const b of all) await b.lookUp();
 
     const act = async (what: (b: TestBot) => void | Promise<void>): Promise<void> => {
       await env.act(
@@ -48,7 +45,7 @@ export default scenario({
     };
 
     await t.step("All three swing an arm into the air", async () => {
-      await act(swing);
+      await act((b) => b.swingArm());
       t.check({
         key: "hint-air",
         title:
@@ -84,7 +81,13 @@ export default scenario({
     await t.pause(BETWEEN_STEPS_MS, "let the 500 ms hint cooldown of every bot expire");
 
     await t.step("All three right-click the block under their feet", async () => {
-      await act(clickFloor);
+      await act((b) =>
+        b.rightClickBlock(
+          Math.floor(b.blockPosition.x),
+          Math.floor(b.blockPosition.y) - 1,
+          Math.floor(b.blockPosition.z),
+        ),
+      );
       t.check({
         key: "hint-block",
         title: "Alice and Carol are hinted once for the click on a block",
@@ -113,7 +116,7 @@ export default scenario({
     await t.step("Bob's grant is removed and he swings again", async () => {
       await env.permission("Bob", NODE, "unset");
       const lost = await waitNode(env, "Bob", false);
-      await act(swing);
+      await act((b) => b.swingArm());
       t.check({
         key: "hint-after-unset",
         title: "Bob is hinted once the grant is gone",
