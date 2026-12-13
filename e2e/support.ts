@@ -192,10 +192,7 @@ export async function waitNode(
 /** The flat test world surface height the bots stand at. */
 export const SURFACE_Y = -60;
 
-/**
- * The one chunk (x and z 16..31) that contains every spot the scenarios use. A single chunk, because
- * paper-e2e 0.5.0 does not recognise the server's answer for several chunks ("Marked 16 chunks ...").
- */
+/** The one chunk (x and z 16..31) that contains every spot the scenarios use. */
 const ARENA = { from: [16, 16], to: [16, 16] } as const;
 
 /** Puts a player on the flat test world at a known spot with loaded chunks around. */
