@@ -2,13 +2,12 @@
 # (group.default_creative on the creative server).
 #
 # Each entry is the name of a server as Plan shows it. Names are matched exactly (case-sensitive).
-# Unknown names, and names of this server or of a proxy, never count; a warning is logged at startup.
-# This server's own playtime and proxies never count, whatever is listed.
+# This server and proxies never count, whatever is listed. A name Plan does not know, or that is
+# only this server or a proxy, is warned about at startup.
 #
 # An empty list counts every Plan server except this one and proxies.
+# Example: playtime-servers: [Survival, Resource]
+# Do not remove the value of the key: an empty value is an error.
 #
 # The file is read once when the plugin enables; restart the server to apply a change.
 playtime-servers: []
-# playtime-servers:
-#   - Survival
-#   - Resource

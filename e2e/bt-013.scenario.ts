@@ -16,10 +16,10 @@ export default scenario({
   ],
   async run(env, t) {
     await env.settle(SETTLE);
-    const lines = env.server.lines;
+    const lines = [...env.server.lines];
     const errors = lines.filter((l) => l.includes("Invalid config.yml"));
     const causes = lines.filter((l) =>
-      l.includes("playtime-servers must be a list of non-blank server names"),
+      l.includes("playtime-servers must contain only non-blank text names"),
     );
     const disabled = lines.filter((l) => l.includes("Disabling CreativeServerPermission"));
     const enabled = lines.filter((l) => l.includes("Enabling CreativeServerPermission"));

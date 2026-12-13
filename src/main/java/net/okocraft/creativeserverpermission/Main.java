@@ -112,8 +112,8 @@ public class Main extends JavaPlugin implements Listener {
             });
             for (String name : config.playtimeServers()) {
                 if (!known.contains(name)) {
-                    getLogger().warning("config.yml: " + PluginConfig.PLAYTIME_SERVERS + ": Plan has no server named '"
-                            + name + "'; it is ignored.");
+                    getLogger().warning("config.yml: " + PluginConfig.PLAYTIME_SERVERS + ": Plan does not know a server named '"
+                            + name + "' (yet); it counts once a Plan server of that name exists.");
                 } else if (!counted.contains(name)) {
                     getLogger().warning("config.yml: " + PluginConfig.PLAYTIME_SERVERS + ": '" + name
                             + "' is this server or a proxy; its playtime never counts.");

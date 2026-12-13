@@ -57,12 +57,14 @@ export default scenario({
       t.check({
         key: "unknown-name-warned",
         covers: ["CB-008"],
-        title: "The plugin warns once that Plan has no server named ghost, and not about main",
+        title: "The plugin warns once that Plan does not know a server named ghost, and not about main",
         observed: { warnings },
         expect: {
           "a warning was logged": warned,
           "exactly one warning was logged": warnings.length === 1,
-          "it names ghost": warnings.some((l) => l.includes("'ghost'") && l.includes("no server")),
+          "it names ghost": warnings.some(
+            (l) => l.includes("'ghost'") && l.includes("does not know"),
+          ),
           "it does not name main": !warnings.some((l) => l.includes("'main'")),
         },
       });

@@ -89,7 +89,7 @@ Related code:
 ### CB-008: Configurable servers
 
 Description:
-`plugins/CreativeServerPermission/config.yml` (a default resource, created only when missing and never overwritten) has `playtime-servers`, a list of Plan server names. Names are matched exactly. The plugin's own server and proxies never count, whatever is listed; an empty or missing list counts every other Plan server. At startup the names are checked against Plan once and a warning is logged for each name that Plan does not know, and for each name that only refers to this server or a proxy. A list that is not a list of non-blank names is an error: the plugin logs it and disables itself. The file is read once when the plugin enables; there is no reload (the plugin has no command; restart the server).
+`plugins/CreativeServerPermission/config.yml` (a default resource, created only when missing and never overwritten) has `playtime-servers`, a list of Plan server names. Names are matched exactly. The plugin's own server and proxies never count, whatever is listed; an empty or missing list counts every other Plan server. At startup the names are checked against Plan once and a warning is logged for each name that Plan does not know, and for each name that only refers to this server or a proxy. A `playtime-servers` that is present but not a list of non-blank text names (including an empty value) is an error: the plugin logs it and disables itself. The file is read once when the plugin enables; there is no reload (the plugin has no command; restart the server).
 
 Importance:
 It lets administrators choose which servers' playtime earns the creative server.
@@ -143,6 +143,7 @@ Usage:
 
 Affected behaviors:
 - CB-001
+- CB-008
 
 Regression risks:
 - Plan API or database changes (table or column names); sessions no longer counted as before; an unavailable Plan.
@@ -446,7 +447,7 @@ Operation:
 2. Ann, Bob and Cyd join; their LuckPerms parents are read; `config.yml` is read.
 
 Pass criteria:
-- Exactly one warning is logged, naming `ghost` (no such Plan server), none naming `main`.
+- Exactly one warning is logged, naming `ghost` (Plan does not know it), none naming `main`.
 - Ann has `default_creative` with the `server=creative` context; Bob and Cyd have not.
 - `config.yml` is the file the administrator wrote.
 
@@ -488,7 +489,7 @@ Operation:
 1. The server log is read after the start.
 
 Pass criteria:
-- The plugin logs `Invalid config.yml` with the cause that `playtime-servers` must be a list of non-blank server names.
+- The plugin logs `Invalid config.yml` with the cause that `playtime-servers` must be a list of non-blank text names.
 - The plugin is disabled.
 
 Covers:

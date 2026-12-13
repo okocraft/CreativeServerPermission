@@ -13,6 +13,7 @@
   "reset": [
     "plugins/Plan",
     "plugins/LuckPerms",
+    "plugins/CreativeServerPermission/config.yml",
     "ops.json",
     "usercache.json"
   ]
