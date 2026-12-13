@@ -9,6 +9,7 @@ A passing result means:
 - A player without `group.default_creative` is told, in red and in the language of their client (English, Japanese, or an administrator's file), to play on the main server for a day when they interact with or break a block; a player with the permission is not, and neither is a player whose action another plugin cancelled.
 - The hint is sent at most once per 500 ms per player.
 - A player with 24 hours of Plan playtime on the main server (every Plan server but the creative server itself and proxies, AFK time not counted) gets the `server=creative` group node on join; a player with one millisecond less, or none, does not.
+- Which Plan servers count is set by name in `config.yml` (`playtime-servers`); an empty list counts every Plan server but the creative one.
 - A failing Plan query is logged and does not break the join.
 - Operators are neither hinted nor promoted (Bukkit's default for the undeclared node).
 
@@ -21,7 +22,7 @@ Plan playtime is seeded directly into Plan's SQLite database (`plan_servers`, `p
 ### CB-001: Promotion on join
 
 Description:
-On `PlayerJoinEvent`, a player who does not have `group.default_creative` is checked asynchronously: when their active playtime (session length minus AFK time) summed over the Plan servers other than the plugin's own server and other than proxies is at least 24 hours, they receive the node `group.default_creative` with context `server=creative`, and the user is saved. A failing check is logged and leaves the join untouched.
+On `PlayerJoinEvent`, a player who does not have `group.default_creative` is checked asynchronously: when their active playtime (session length minus AFK time) summed over the counted Plan servers is at least 24 hours (the servers named in `playtime-servers` of `config.yml`, or, when that list is empty, every Plan server; in both cases the plugin's own server and proxies never count), they receive the node `group.default_creative` with context `server=creative`, and the user is saved. A failing check is logged and leaves the join untouched.
 
 Importance:
 This is how players earn access to the creative server.
@@ -85,6 +86,19 @@ Related code:
 - `src/main/java/net/okocraft/creativeserverpermission/Main.java`
 - `src/main/resources/plugin.yml`
 
+### CB-008: Configurable servers
+
+Description:
+`plugins/CreativeServerPermission/config.yml` (a default resource, created only when missing and never overwritten) has `playtime-servers`, a list of Plan server names. Names are matched exactly. The plugin's own server and proxies never count, whatever is listed; an empty or missing list counts every other Plan server. At startup the names are checked against Plan once and a warning is logged for each name that Plan does not know, and for each name that only refers to this server or a proxy. A `playtime-servers` that is present but not a list of non-blank text names (including an empty value) is an error: the plugin logs it and disables itself. The file is read once when the plugin enables; there is no reload (the plugin has no command; restart the server).
+
+Importance:
+It lets administrators choose which servers' playtime earns the creative server.
+
+Related code:
+- `src/main/java/net/okocraft/creativeserverpermission/Main.java`
+- `src/main/java/net/okocraft/creativeserverpermission/PluginConfig.java`
+- `src/main/resources/config.yml`
+
 ### CB-007: Message localization
 
 Description:
@@ -125,10 +139,11 @@ Platform:
 Plan
 
 Usage:
-`QueryService#query` with one SQL statement over `plan_sessions`, `plan_users` and `plan_servers` (session length minus `afk_time`, servers other than `QueryService#getServerUUID` and proxies), because `CommonQueries#fetchPlaytime` cannot exclude AFK time and runs one query per server. That schema is internal to Plan (pinned in `e2e/e2e.config.json`).
+`QueryService#query` with one SQL statement over `plan_sessions`, `plan_users` and `plan_servers` (session length minus `afk_time` per non-proxy server; the counted servers are chosen by name in Java, `QueryService#getServerUUID` is always left out) and one over `plan_servers` for the check of the configured names, because `CommonQueries#fetchPlaytime` cannot exclude AFK time and runs one query per server. That schema is internal to Plan (pinned in `e2e/e2e.config.json`).
 
 Affected behaviors:
 - CB-001
+- CB-008
 
 Regression risks:
 - Plan API or database changes (table or column names); sessions no longer counted as before; an unavailable Plan.
@@ -176,7 +191,7 @@ Related code:
 
 ## Baseline Smoke Tests
 
-The Baseline Smoke Tests are automated in [`e2e/`](e2e), one scenario file per plan item (`OP-000`, `BT-001` to `BT-010`). They run on a real Paper server with bots: build the plugin with `./gradlew build`, then run `paper-e2e run` in `e2e/` (the version of `paper-e2e` is pinned in `e2e/e2e.config.json`), or start the `E2E` workflow. Differences from a manual test:
+The Baseline Smoke Tests are automated in [`e2e/`](e2e), one scenario file per plan item (`OP-000`, `BT-001` to `BT-013`). They run on a real Paper server with bots: build the plugin with `./gradlew build`, then run `paper-e2e run` in `e2e/` (the version of `paper-e2e` is pinned in `e2e/e2e.config.json`), or start the `E2E` workflow. Differences from a manual test:
 
 - Players are non-operators and permissions are set through LuckPerms; the only operator is Olga in `BT-006`, as the subject of the "operators are skipped" case.
 - Plan playtime is seeded into Plan's database while the server is stopped (on the creative server's own row, the "main" server, another server and a proxy row, with AFK time); the scenarios read the sums back. Plan's web server and geolocation are switched off in the test configuration (the web server port is shared by every server on the machine).
@@ -366,10 +381,12 @@ Operation:
 Pass criteria:
 - Pia (exactly one active day) has `default_creative` with the `server=creative` context.
 - Nan, Opal, Rex and Sue have not.
+- The plugin created the default `config.yml` with an empty `playtime-servers` (the empty list is the "every server but the creative one" behaviour; so do `BT-004`, `BT-005` and `BT-006`, which seed several servers and use the default file).
 
 Covers:
 - CB-001
 - CB-002
+- CB-008
 - DP-002
 
 ### BT-009: The hint is shown in the language of the player's client
@@ -416,6 +433,68 @@ Covers:
 - CB-003
 - DP-002
 
+### BT-011: Only the Plan servers named in the configuration count towards the day
+
+Purpose:
+Verify the selection by name, the sum over the listed servers only, the warning for an unknown name, and that an existing `config.yml` is kept.
+
+Setup:
+1. LuckPerms server context `creative`; `config.yml` is the administrator's `playtime-servers: [main, ghost]`, in place when the server restarts after the seeding.
+2. Plan data: Ann one day on `main`; Bob one day on `other` (not listed); Cyd half a day on `main` and half a day on `other`.
+
+Operation:
+1. The server log is read after the restart.
+2. Ann, Bob and Cyd join; their LuckPerms parents are read; `config.yml` is read.
+
+Pass criteria:
+- Exactly one warning is logged, naming `ghost` (Plan does not know it), none naming `main`.
+- Ann has `default_creative` with the `server=creative` context; Bob and Cyd have not.
+- `config.yml` is the file the administrator wrote.
+
+Covers:
+- CB-001
+- CB-008
+- DP-002
+
+### BT-012: A listed name of the creative server itself or of a proxy never counts, and is warned about
+
+Purpose:
+Verify that the plugin's own server and proxies stay excluded when listed, and that the administrator is told.
+
+Setup:
+1. LuckPerms server context `creative`; `playtime-servers: [main, Plan, proxy]` (`Plan` is Plan's default name of the creative server itself).
+2. Plan data: Zoe one day on `main`; Vic one day on the creative server's own row; Wes one day on the proxy row.
+
+Operation:
+1. The server log is read after the restart.
+2. Zoe, Vic and Wes join; their LuckPerms parents are read.
+
+Pass criteria:
+- Exactly two warnings are logged, one naming `Plan`, one naming `proxy`; none naming `main`.
+- Zoe has `default_creative` with the `server=creative` context; Vic and Wes have not.
+
+Covers:
+- CB-002
+- CB-008
+
+### BT-013: An invalid config.yml disables the plugin with an error naming the setting
+
+Purpose:
+Verify that an invalid configuration fails closed.
+
+Setup:
+1. `config.yml` has `playtime-servers: ["main", ""]` (a blank name).
+
+Operation:
+1. The server log is read after the start.
+
+Pass criteria:
+- The plugin logs `Invalid config.yml` with the cause that `playtime-servers` must be a list of non-blank text names.
+- The plugin is disabled.
+
+Covers:
+- CB-008
+
 ## Not automated
 
 - Cooldown cleanup on quit (CB-005): a rejoin takes seconds, longer than the 500 ms cooldown, so a missing cleanup is not observable.
@@ -423,6 +502,8 @@ Covers:
 - `Action.PHYSICAL` triggers (pressure plates): bots do not walk.
 - Failures of LuckPerms, a missing LuckPerms user, a Plan without a server UUID: not provokable. A failing Plan query is covered by `BT-010`.
 - Proxy networks: Plan's own bookkeeping of proxy sessions is not reproduced; only that a proxy row's time is not counted (`BT-008`).
+- Reload of `config.yml` (the plugin has none, by design: the file is read once at enable and the configuration is an immutable snapshot) and malformed YAML syntax (the same error path as `BT-013`, from Configurate).
+- Case-sensitivity of the names: the match is `String#equals` in Java; not tested separately.
 - Message reload (the plugin has none) and removal of the translation source on disable: not observable.
 
 ## Known limitations / accepted
