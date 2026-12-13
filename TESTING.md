@@ -400,7 +400,7 @@ Purpose:
 Verify the error handling around the Plan query.
 
 Setup:
-1. The server runs with Plan; Plan's `plan_sessions` table is renamed while Zed joins (the query then fails), and renamed back afterwards.
+1. The server runs with Plan; Plan's `plan_sessions` table is renamed before Zed joins, so the query fails (the server is discarded after the scenario).
 
 Operation:
 1. Zed joins; the server log is read.

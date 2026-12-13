@@ -3,6 +3,7 @@ import { PLAN_FILES, SETTLE, hints, pokeFloor, renamePlanTable, texts } from "./
 
 /** Plan's table the plugin's query reads. */
 const SESSIONS = "plan_sessions";
+/** Not renamed back: every scenario has its own server, and a write by Plan racing the rename back made Plan log an error in CI. */
 const SESSIONS_GONE = "plan_sessions_unavailable";
 
 /** How long the plugin gets to log the failed check after the join. */
@@ -20,6 +21,8 @@ export default scenario({
   files: PLAN_FILES,
   setupCommands: ["lp creategroup default_creative"],
   async run(env, t) {
+    // Plan writes while it starts; the rename must not race those transactions.
+    await env.settle(SETTLE);
     renamePlanTable(env, SESSIONS, SESSIONS_GONE);
     const mark = env.server.mark();
 
@@ -30,7 +33,6 @@ export default scenario({
         FAILURE_LOG_TIMEOUT_MS,
       );
       await env.settle(SETTLE);
-      renamePlanTable(env, SESSIONS_GONE, SESSIONS);
       t.check({
         key: "failure-handled",
         covers: ["CB-001"],
