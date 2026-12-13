@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { E2eEnv, TestBot } from "@okocraft/paper-e2e";
 
@@ -292,4 +293,31 @@ export function renamePlanTable(env: E2eEnv, from: string, to: string): void {
   db.exec(`PRAGMA busy_timeout = ${PLAN_DB_BUSY_MS}`);
   db.exec(`ALTER TABLE ${from} RENAME TO ${to}`);
   db.close();
+}
+
+/** The plugin's configuration file in the server directory. */
+export const PLUGIN_CONFIG_PATH = "plugins/CreativeServerPermission/config.yml";
+
+/** The files of a promotion scenario with `playtime-servers` set to `yaml` (a YAML value, e.g. `[main]`). */
+export function withPlaytimeServers(yaml: string): Record<string, string> {
+  return { ...CREATIVE_CONTEXT_FILES, [PLUGIN_CONFIG_PATH]: `playtime-servers: ${yaml}\n` };
+}
+
+/** The warnings the plugin logs about the names in `playtime-servers`, copied now. */
+export function serverNameWarnings(env: E2eEnv): string[] {
+  return env.server.lines.filter((l) => /config\.yml: playtime-servers:/.test(l));
+}
+
+/** How long the plugin gets to log the warnings about the configured names after the server started. */
+const WARNING_TIMEOUT_MS = 10_000;
+
+/** Waits until the plugin logged `count` warnings about the names in `playtime-servers`. */
+export async function waitServerNameWarnings(env: E2eEnv, count: number): Promise<boolean> {
+  return env.waitUntil(() => serverNameWarnings(env).length >= count, WARNING_TIMEOUT_MS);
+}
+
+/** A file of the server directory as text, or "" when it does not exist. */
+export function readServerFile(env: E2eEnv, path: string): string {
+  const file = `${env.server.dir}/${path}`;
+  return existsSync(file) ? readFileSync(file, "utf8") : "";
 }

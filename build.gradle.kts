@@ -18,6 +18,8 @@ paperPlugin {
 dependencies {
     implementation(libs.mcmsgdef)
 
+    // Paper provides Configurate at runtime.
+    compileOnly(libs.configurate.yaml)
     compileOnly("com.github.plan-player-analytics:Plan:5.9.3904")
     compileOnly("net.luckperms:api:5.5")
 }

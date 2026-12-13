@@ -23,9 +23,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 
@@ -35,23 +39,36 @@ public class Main extends JavaPlugin implements Listener {
     private static final long ONE_DAY_MILLIS = 24 * 60 * 60 * 1000;
 
     /**
-     * Active time (session length minus AFK time) of a player on every server Plan knows except this one and
-     * proxies: the time spent on the main server. {@link QueryService#query} is used because
-     * {@code CommonQueries#fetchPlaytime} cannot exclude AFK time and runs one query per server.
+     * Active time (session length minus AFK time) of a player per Plan server, proxies excluded; the servers that
+     * count are chosen in Java, so that names are matched exactly whatever the database collation is.
+     * {@link QueryService#query} is used because {@code CommonQueries#fetchPlaytime} cannot exclude AFK time and
+     * runs one query per server.
      */
-    private static final String MAIN_SERVER_PLAYTIME_SQL = """
-            SELECT COALESCE(SUM(s.session_end - s.session_start - s.afk_time), 0)
+    private static final String PLAYTIME_PER_SERVER_SQL = """
+            SELECT v.uuid, v.name, COALESCE(SUM(s.session_end - s.session_start - s.afk_time), 0)
             FROM plan_sessions s
             INNER JOIN plan_users u ON u.id = s.user_id
             INNER JOIN plan_servers v ON v.id = s.server_id
-            WHERE u.uuid = ? AND v.uuid <> ? AND v.is_proxy = 0
+            WHERE u.uuid = ? AND v.is_proxy = 0
+            GROUP BY v.id, v.uuid, v.name
             """;
+
+    private static final String SERVERS_SQL = "SELECT uuid, name, is_proxy FROM plan_servers";
 
     private final Map<UUID, Long> messageCooldownExpire = new HashMap<>();
     private @Nullable Translator messageSource;
+    // Published once in onEnable, before the listener is registered; never changed (no reload).
+    private PluginConfig config = new PluginConfig(Set.of());
 
     @Override
     public void onEnable() {
+        try {
+            config = loadConfig();
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Invalid config.yml. Disabling the plugin.", e);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         try {
             loadMessages();
         } catch (IOException e) {
@@ -60,6 +77,51 @@ public class Main extends JavaPlugin implements Listener {
             return;
         }
         getServer().getPluginManager().registerEvents(this, this);
+        if (!config.playtimeServers().isEmpty()) {
+            getServer().getAsyncScheduler().runNow(this, task -> warnAboutUnusableServerNames());
+        }
+    }
+
+    private @NotNull PluginConfig loadConfig() throws IOException {
+        Path file = getDataPath().resolve("config.yml");
+        if (Files.notExists(file)) {
+            saveResource("config.yml", false);
+        }
+        return PluginConfig.load(file);
+    }
+
+    // Names that never count are an operator mistake worth a warning, once at startup.
+    private void warnAboutUnusableServerNames() {
+        try {
+            QueryService service = QueryService.getInstance();
+            UUID thisServer = service.getServerUUID()
+                    .orElseThrow(() -> new IllegalStateException("Plan has no server UUID"));
+            Set<String> known = new HashSet<>();
+            Set<String> counted = new HashSet<>();
+            service.query(SERVERS_SQL, statement -> {
+                try (var result = statement.executeQuery()) {
+                    while (result.next()) {
+                        String name = result.getString(2);
+                        known.add(name);
+                        if (result.getInt(3) == 0 && !thisServer.toString().equals(result.getString(1))) {
+                            counted.add(name);
+                        }
+                    }
+                }
+                return null;
+            });
+            for (String name : config.playtimeServers()) {
+                if (!known.contains(name)) {
+                    getLogger().warning("config.yml: " + PluginConfig.PLAYTIME_SERVERS + ": Plan has no server named '"
+                            + name + "'; it is ignored.");
+                } else if (!counted.contains(name)) {
+                    getLogger().warning("config.yml: " + PluginConfig.PLAYTIME_SERVERS + ": '" + name
+                            + "' is this server or a proxy; its playtime never counts.");
+                }
+            }
+        } catch (RuntimeException e) {
+            getLogger().log(Level.WARNING, "Could not check the server names of config.yml against Plan", e);
+        }
     }
 
     @Override
@@ -156,14 +218,20 @@ public class Main extends JavaPlugin implements Listener {
 
     private long getMainServerPlayTime(UUID player) {
         QueryService service = QueryService.getInstance();
-        UUID thisServer = service.getServerUUID()
-                .orElseThrow(() -> new IllegalStateException("Plan has no server UUID"));
-        return service.query(MAIN_SERVER_PLAYTIME_SQL, statement -> {
+        String thisServer = service.getServerUUID()
+                .orElseThrow(() -> new IllegalStateException("Plan has no server UUID"))
+                .toString();
+        return service.query(PLAYTIME_PER_SERVER_SQL, statement -> {
             statement.setString(1, player.toString());
-            statement.setString(2, thisServer.toString());
+            long total = 0;
             try (var result = statement.executeQuery()) {
-                return result.next() ? result.getLong(1) : 0L;
+                while (result.next()) {
+                    if (!thisServer.equals(result.getString(1)) && config.counts(result.getString(2))) {
+                        total += result.getLong(3);
+                    }
+                }
             }
+            return total;
         });
     }
 }

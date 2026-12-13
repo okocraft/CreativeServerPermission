@@ -6,6 +6,8 @@ import {
   SETTLE,
   isPromoted,
   parentInfo,
+  PLUGIN_CONFIG_PATH,
+  readServerFile,
   seedPlaytime,
   waitPromoted,
 } from "./support.ts";
@@ -63,6 +65,15 @@ export default scenario({
         title: "Pia (exactly a day of active time on the main server) is promoted",
         observed: { parents: pia },
         expect: { "Pia has default_creative in the creative context": isPromoted(pia) },
+      });
+      const config = readServerFile(env, PLUGIN_CONFIG_PATH);
+      t.check({
+        key: "default-config",
+        covers: ["CB-008"],
+        title:
+          "The plugin created the default config.yml with an empty playtime-servers, which counts every server but the creative one (as Pia's promotion above shows)",
+        observed: { config },
+        expect: { "playtime-servers is an empty list": /^playtime-servers: \[\]$/m.test(config) },
       });
       await t.checkAbsent({
         key: "not-counted",

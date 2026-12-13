@@ -1,0 +1,14 @@
+# Plan servers whose playtime counts towards the day of play that promotes a player
+# (group.default_creative on the creative server).
+#
+# Each entry is the name of a server as Plan shows it. Names are matched exactly (case-sensitive).
+# Unknown names, and names of this server or of a proxy, never count; a warning is logged at startup.
+# This server's own playtime and proxies never count, whatever is listed.
+#
+# An empty list counts every Plan server except this one and proxies.
+#
+# The file is read once when the plugin enables; restart the server to apply a change.
+playtime-servers: []
+# playtime-servers:
+#   - Survival
+#   - Resource
