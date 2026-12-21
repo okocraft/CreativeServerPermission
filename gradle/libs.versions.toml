@@ -1,6 +1,7 @@
 [versions]
 
 configurate = "4.2.0"
+junit = "6.1.3"
 mcmsgdef = "1.3.0"
 paper = "26.3.build.277-stable"
 
@@ -9,6 +10,8 @@ gradle-plugins = "2.0.0-beta.3"
 [libraries]
 
 configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 mcmsgdef = { module = "dev.siroshun.mcmsgdef:mcmsgdef", version.ref = "mcmsgdef" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 

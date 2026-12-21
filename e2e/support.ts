@@ -51,9 +51,6 @@ export function texts(bot: TestBot): string[] {
  */
 export const DELIVERY_MS = 1_000;
 
-/** How long a hint may take to arrive after the action that causes it. */
-export const HINT_ARRIVAL_MS = 2_000;
-
 /** How long a "no hint" check waits after the control got its hint: delivery latency of the server. */
 export const SETTLE = { quietMs: 400, maxMs: 2_000 } as const;
 

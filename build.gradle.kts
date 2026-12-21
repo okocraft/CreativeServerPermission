@@ -22,6 +22,13 @@ dependencies {
     compileOnly(libs.configurate.yaml)
     compileOnly("com.github.plan-player-analytics:Plan:5.9.3945")
     compileOnly("net.luckperms:api:5.5")
+
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.configurate.yaml)
+}
+
+tests {
+    junit(libs.junit.bom)
 }
 
 tasks.shadowJar {

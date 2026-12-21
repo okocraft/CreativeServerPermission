@@ -62,6 +62,7 @@ Interaction events fire often; without the limit players would be spammed.
 
 Related code:
 - `src/main/java/net/okocraft/creativeserverpermission/Main.java`
+- `src/main/java/net/okocraft/creativeserverpermission/MessageCooldown.java`
 
 ### CB-005: Cooldown cleanup on quit
 
@@ -191,7 +192,7 @@ Related code:
 
 ## Baseline Smoke Tests
 
-The Baseline Smoke Tests are automated in [`e2e/`](e2e), one scenario file per plan item (`OP-000`, `BT-001` to `BT-013`). They run on a real Paper server with bots: build the plugin with `./gradlew build`, then run `paper-e2e run` in `e2e/` (the version of `paper-e2e` is pinned in `e2e/e2e.config.json`), or start the `E2E` workflow. Differences from a manual test:
+The Baseline Smoke Tests are automated in [`e2e/`](e2e), one scenario file per plan item (`OP-000`, `BT-001` to `BT-013`, without `BT-003`, which is a unit test). They run on a real Paper server with bots: build the plugin with `./gradlew build`, then run `paper-e2e run` in `e2e/` (the version of `paper-e2e` is pinned in `e2e/e2e.config.json`), or start the `E2E` workflow. Differences from a manual test:
 
 - Players are non-operators and permissions are set through LuckPerms; the only operator is Olga in `BT-006`, as the subject of the "operators are skipped" case.
 - Plan playtime is seeded into Plan's database while the server is stopped (on the creative server's own row, the "main" server, another server and a proxy row, with AFK time); the scenarios read the sums back. Plan's web server and geolocation are switched off in the test configuration (the web server port is shared by every server on the machine).
@@ -258,26 +259,6 @@ Covers:
 
 Notes:
 The hint of a break comes from the interaction event that starts the dig; this scenario does not show that `onBlockBreak` itself sends one (see "Not automated").
-
-### BT-003: The hint is rate limited per player
-
-Purpose:
-Verify the 500 ms window, per player.
-
-Setup:
-1. Bots Alice and Bob without grants.
-
-Operation:
-1. Alice clicks the floor four times, 50 ms apart; Bob clicks once in between.
-2. 700 ms after her first hint Alice clicks again.
-
-Pass criteria:
-- Alice receives exactly one hint for the burst.
-- Bob receives his own hint while Alice's window runs.
-- Alice receives exactly one more hint for the later click.
-
-Covers:
-- CB-004
 
 ### BT-004: A player with a day of playtime is promoted on join and then no longer hinted
 
@@ -494,6 +475,11 @@ Pass criteria:
 
 Covers:
 - CB-008
+
+## Verified by unit tests
+
+- Hint rate limit (CB-004, formerly `BT-003`): one message per player and 500 ms window, the window per player, its last millisecond, and the cleanup on quit (CB-005) (`MessageCooldownTest`).
+- The validation of `config.yml` (the names listed, an empty list or a missing key counting every server, errors naming the setting) is also checked without a server (`PluginConfigTest`); `BT-013` keeps the check that the plugin is disabled.
 
 ## Not automated
 
