@@ -25,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -37,6 +36,7 @@ public class Main extends JavaPlugin implements Listener {
 
     private static final String GROUP_NODE_NAME = "group.default_creative";
     private static final long ONE_DAY_MILLIS = 24 * 60 * 60 * 1000;
+    private static final long HINT_COOLDOWN_MILLIS = 500;
 
     /**
      * Active time (session length minus AFK time) of a player per Plan server, proxies excluded; the servers that
@@ -55,7 +55,7 @@ public class Main extends JavaPlugin implements Listener {
 
     private static final String SERVERS_SQL = "SELECT uuid, name, is_proxy FROM plan_servers";
 
-    private final Map<UUID, Long> messageCooldownExpire = new HashMap<>();
+    private final MessageCooldown hintCooldown = new MessageCooldown(System::currentTimeMillis, HINT_COOLDOWN_MILLIS);
     private @Nullable Translator messageSource;
     // Published once in onEnable, before the listener is registered; never changed (no reload).
     private PluginConfig config = new PluginConfig(Set.of());
@@ -169,7 +169,7 @@ public class Main extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        messageCooldownExpire.remove(event.getPlayer().getUniqueId());
+        hintCooldown.remove(event.getPlayer().getUniqueId());
     }
 
     private void tellPlay1DayIfNoPerm(Player player) {
@@ -177,10 +177,7 @@ public class Main extends JavaPlugin implements Listener {
             return;
         }
 
-        long now = System.currentTimeMillis();
-        long prev = messageCooldownExpire.getOrDefault(player.getUniqueId(), 0L);
-        if (prev < now) {
-            messageCooldownExpire.put(player.getUniqueId(), now + 500);
+        if (hintCooldown.tryAcquire(player.getUniqueId())) {
             player.sendMessage(Messages.PLAY_MAIN_SERVER);
         }
     }
