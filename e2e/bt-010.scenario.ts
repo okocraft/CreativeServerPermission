@@ -19,6 +19,14 @@ export default scenario({
   id: "BT-010",
   title: "A failing Plan does not break the join",
   files: PLAN_FILES,
+  expectedErrors: [
+    {
+      pattern:
+        /\[Plan\] (?:Ran into CompletionException|\(INCLUDE CONTENTS|Error msg: .*SQLITE_BUSY)/,
+      because:
+        "the scenario renames one of Plan's tables behind its back, so a transaction Plan has open can fail with SQLITE_BUSY_SNAPSHOT whenever Plan writes at that moment",
+    },
+  ],
   setupCommands: ["lp creategroup default_creative"],
   async run(env, t) {
     // Plan writes while it starts; the rename must not race those transactions.
