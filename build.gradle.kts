@@ -12,6 +12,7 @@ repositories {
 
 paperPlugin {
     paper(libs.paper.api)
+    paperDescriptor()
     jarName = "CreativeServerPermission-${project.version}"
 }
 
