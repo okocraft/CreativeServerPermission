@@ -1,0 +1,13 @@
+name: CreativeServerPermission
+version: '${projectVersion}'
+main: net.okocraft.creativeserverpermission.Main
+api-version: 1.19
+
+dependencies:
+  server:
+    Plan:
+      load: BEFORE
+      required: true
+    LuckPerms:
+      load: BEFORE
+      required: true
