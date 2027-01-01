@@ -1,6 +1,7 @@
 name: CreativeServerPermission
 version: '${projectVersion}'
 main: net.okocraft.creativeserverpermission.Main
+loader: net.okocraft.creativeserverpermission.CreativeServerPermissionLoader
 api-version: 1.19
 
 dependencies:
